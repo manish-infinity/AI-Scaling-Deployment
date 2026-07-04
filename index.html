@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Fleet Economics Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --indigo:#4F46E5;
+    --indigo-dark:#3730A3;
+    --indigo-light:#EEF2FF;
+    --bg:#F8F9FC;
+    --card:#FFFFFF;
+    --border:#E5E7EB;
+    --text:#111827;
+    --text-soft:#6B7280;
+    --green:#10B981;
+    --amber:#F59E0B;
+    --red:#EF4444;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Inter',sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{
+    max-width:1240px;
+    margin:0 auto;
+    padding:32px 24px 64px;
+  }
+  header{
+    margin-bottom:28px;
+  }
+  .eyebrow{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--indigo);
+    background:var(--indigo-light);
+    padding:5px 12px;
+    border-radius:999px;
+    margin-bottom:14px;
+  }
+  h1{
+    font-size:32px;
+    font-weight:800;
+    margin:0 0 10px;
+    letter-spacing:-0.02em;
+  }
+  header p{
+    max-width:760px;
+    color:var(--text-soft);
+    font-size:15px;
+    line-height:1.6;
+    margin:0;
+  }
+  .grid{
+    display:grid;
+    grid-template-columns:340px 1fr;
+    gap:20px;
+    align-items:start;
+  }
+  .card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:22px;
+  }
+  .card h2{
+    font-size:14px;
+    font-weight:700;
+    margin:0 0 4px;
+  }
+  .card .sub{
+    font-size:12.5px;
+    color:var(--text-soft);
+    margin:0 0 18px;
+    line-height:1.5;
+  }
+  .controls{position:sticky; top:24px;}
+  .control{margin-bottom:22px;}
+  .control:last-child{margin-bottom:0;}
+  .control-label{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    margin-bottom:8px;
+  }
+  .control-label span.name{
+    font-size:13px;
+    font-weight:600;
+  }
+  .control-label span.val{
+    font-size:13px;
+    font-weight:700;
+    color:var(--indigo);
+    font-variant-numeric:tabular-nums;
+  }
+  .control-hint{
+    font-size:11.5px;
+    color:var(--text-soft);
+    margin-top:6px;
+    line-height:1.4;
+  }
+  input[type=range]{
+    -webkit-appearance:none;
+    width:100%;
+    height:6px;
+    border-radius:999px;
+    background:linear-gradient(to right, var(--indigo) var(--pct,50%), #E5E7EB var(--pct,50%));
+    outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:20px;
+    height:20px;
+    border-radius:50%;
+    background:#fff;
+    border:3px solid var(--indigo);
+    box-shadow:0 1px 4px rgba(0,0,0,.2);
+    cursor:pointer;
+    transition:transform .15s ease;
+  }
+  input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.15);}
+  input[type=range]::-moz-range-thumb{
+    width:20px;
+    height:20px;
+    border-radius:50%;
+    background:#fff;
+    border:3px solid var(--indigo);
+    cursor:pointer;
+  }
+  .toggle-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .switch{
+    position:relative;
+    width:46px;
+    height:26px;
+    flex-shrink:0;
+  }
+  .switch input{opacity:0; width:0; height:0;}
+  .slider-toggle{
+    position:absolute; cursor:pointer; inset:0;
+    background:#D1D5DB;
+    border-radius:999px;
+    transition:.25s;
+  }
+  .slider-toggle:before{
+    content:"";
+    position:absolute;
+    height:20px; width:20px;
+    left:3px; top:3px;
+    background:white;
+    border-radius:50%;
+    transition:.25s;
+    box-shadow:0 1px 3px rgba(0,0,0,.3);
+  }
+  input:checked + .slider-toggle{background:var(--indigo);}
+  input:checked + .slider-toggle:before{transform:translateX(20px);}
+
+  .right-col > .card{margin-bottom:20px;}
+
+  /* GPU fleet grid */
+  .fleet-grid{
+    display:grid;
+    grid-template-columns:repeat(12, 1fr);
+    gap:8px;
+    margin-top:6px;
+  }
+  .chip{
+    aspect-ratio:1/1;
+    border-radius:6px;
+    background:#E5E7EB;
+    position:relative;
+    overflow:hidden;
+    transition:background .35s ease, box-shadow .35s ease;
+  }
+  .chip.active{
+    background:var(--indigo);
+    box-shadow:0 0 0 0 rgba(79,70,229,.5);
+  }
+  .chip.boost.active{
+    animation:pulse 1.4s infinite ease-in-out;
+  }
+  @keyframes pulse{
+    0%,100%{box-shadow:0 0 0 0 rgba(79,70,229,.45);}
+    50%{box-shadow:0 0 10px 3px rgba(79,70,229,.45);}
+  }
+  .fleet-caption{
+    display:flex;
+    justify-content:space-between;
+    margin-top:14px;
+    font-size:12.5px;
+    color:var(--text-soft);
+  }
+  .fleet-caption b{color:var(--text);}
+  .legend{display:flex; gap:16px; margin-top:10px; font-size:11.5px; color:var(--text-soft);}
+  .legend-dot{display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:5px; vertical-align:middle;}
+
+  /* Flow diagram */
+  .flow-wrap{width:100%; overflow:visible;}
+  .flow-label{
+    font-size:12px;
+    font-weight:700;
+    fill:var(--text);
+  }
+  .flow-sub{
+    font-size:10.5px;
+    fill:var(--text-soft);
+  }
+  .node-box{
+    fill:var(--card);
+    stroke:var(--border);
+    stroke-width:1.5;
+  }
+  .path-expensive{
+    stroke:#4F46E5;
+    fill:none;
+    stroke-linecap:round;
+    transition:stroke-width .4s cubic-bezier(.4,0,.2,1);
+  }
+  .path-local{
+    stroke:#10B981;
+    fill:none;
+    stroke-linecap:round;
+    transition:stroke-width .4s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* KPI row */
+  .kpi-row{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:14px;
+  }
+  .kpi{
+    background:var(--indigo-light);
+    border-radius:12px;
+    padding:16px;
+  }
+  .kpi .label{
+    font-size:11px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+    color:var(--indigo-dark);
+    margin-bottom:6px;
+  }
+  .kpi .value{
+    font-size:22px;
+    font-weight:800;
+    letter-spacing:-0.01em;
+    font-variant-numeric:tabular-nums;
+  }
+  .kpi.waste{background:#FEF2F2;}
+  .kpi.waste .label{color:#B91C1C;}
+  .kpi.save{background:#ECFDF5;}
+  .kpi.save .label{color:#047857;}
+
+  /* Math trail */
+  .math-trail{
+    margin:0;
+    padding:0 0 0 0;
+    list-style:none;
+    counter-reset:step;
+  }
+  .math-trail li{
+    counter-increment:step;
+    position:relative;
+    padding:12px 0 12px 40px;
+    font-size:13.5px;
+    line-height:1.6;
+    color:var(--text);
+    border-bottom:1px dashed var(--border);
+  }
+  .math-trail li:last-child{border-bottom:none; padding-bottom:0;}
+  .math-trail li:first-child{padding-top:0;}
+  .math-trail li:before{
+    content:counter(step);
+    position:absolute;
+    left:0; top:11px;
+    width:24px; height:24px;
+    border-radius:50%;
+    background:var(--indigo-light);
+    color:var(--indigo-dark);
+    font-weight:800;
+    font-size:12px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .math-trail li:first-child:before{top:0;}
+  .math-trail b.num{
+    color:var(--indigo);
+    font-variant-numeric:tabular-nums;
+    font-weight:700;
+  }
+  .math-trail .final b.num{
+    font-size:15px;
+  }
+
+  /* comparison bars */
+  .compare-row{margin-top:8px;}
+  .compare-item{margin-bottom:16px;}
+  .compare-item:last-child{margin-bottom:0;}
+  .compare-top{
+    display:flex; justify-content:space-between;
+    font-size:12.5px; margin-bottom:6px;
+  }
+  .compare-top .amt{font-weight:700; font-variant-numeric:tabular-nums;}
+  .bar-track{
+    height:14px;
+    background:#F3F4F6;
+    border-radius:999px;
+    overflow:hidden;
+  }
+  .bar-fill{
+    height:100%;
+    border-radius:999px;
+    transition:width .45s cubic-bezier(.4,0,.2,1);
+  }
+  .bar-fill.baseline{background:#9CA3AF;}
+  .bar-fill.current{background:linear-gradient(90deg,var(--indigo),#818CF8);}
+
+  footer{
+    margin-top:28px;
+    font-size:11.5px;
+    color:var(--text-soft);
+    line-height:1.6;
+    border-top:1px solid var(--border);
+    padding-top:16px;
+  }
+
+  @media (max-width:768px){
+    .grid{grid-template-columns:1fr;}
+    .controls{position:static;}
+    .kpi-row{grid-template-columns:repeat(2,1fr);}
+    h1{font-size:26px;}
+  }
+  @media (max-width:480px){
+    .wrap{padding:20px 14px 48px;}
+    .fleet-grid{grid-template-columns:repeat(8,1fr);}
+    .kpi-row{grid-template-columns:1fr 1fr;}
+    .kpi .value{font-size:18px;}
+    .card{padding:16px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Simulator · AI Scaling &amp; Deployment</span>
+    <h1>AI Fleet Economics Simulator</h1>
+    <p>A global enterprise's AI platform team recently found its GPU fleet idling at 20–40% utilization while agentic workloads — which burn 5 to 30x more tokens per task than a standard chatbot — quietly multiplied the monthly bill. Pull the same four levers their FinOps team pulled and watch the fleet, the token flow, and the invoice react in real time.</p>
+  </header>
+
+  <div class="grid">
+    <div class="controls">
+      <div class="card">
+        <h2>Operating Levers</h2>
+        <p class="sub">Drag to simulate. Everything on the right updates live.</p>
+
+        <div class="control">
+          <div class="control-label"><span class="name">GPU Fleet Utilization</span><span class="val" id="val-util">35%</span></div>
+          <input type="range" id="util" min="20" max="95" value="35">
+          <div class="control-hint">Roughly two-thirds of enterprises run peak utilization under 70%. The lower this is, the more you pay per hour of real work — see the math below.</div>
+        </div>
+
+        <div class="control">
+          <div class="control-label"><span class="name">Agentic Task Mix</span><span class="val" id="val-agentic">30%</span></div>
+          <input type="range" id="agentic" min="0" max="100" value="30">
+          <div class="control-hint">Share of traffic that's multi-step agentic work instead of single-turn chat. Agentic tasks use 5–30x more tokens each.</div>
+        </div>
+
+        <div class="control">
+          <div class="control-label"><span class="name">Model Routing to Local/Small Models</span><span class="val" id="val-routing">10%</span></div>
+          <input type="range" id="routing" min="0" max="100" value="10">
+          <div class="control-hint">Traffic diverted from the frontier fleet to cheaper local or small models via an AI gateway.</div>
+        </div>
+
+        <div class="control">
+          <div class="toggle-row">
+            <div>
+              <div class="control-label" style="margin-bottom:2px;"><span class="name">INT8 Quantization</span></div>
+              <div class="control-hint" style="margin-top:2px;">Cuts per-token compute cost and lifts throughput per GPU.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="quant">
+              <span class="slider-toggle"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <div class="card">
+        <h2>Frontier GPU Fleet — Live Utilization</h2>
+        <p class="sub">Each tile is a slice of the provisioned fleet. Lit tiles are doing useful work; dim tiles are paid-for and idle.</p>
+        <div class="fleet-grid" id="fleetGrid"></div>
+        <div class="legend">
+          <span><span class="legend-dot" style="background:var(--indigo);"></span>Active</span>
+          <span><span class="legend-dot" style="background:#E5E7EB;"></span>Idle (still billed)</span>
+        </div>
+        <div class="fleet-caption">
+          <span>Utilization: <b id="cap-util">35%</b></span>
+          <span>Idle waste: <b id="cap-waste">—</b>/mo</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Where Your Tokens Go</h2>
+        <p class="sub">Monthly token demand splits between the expensive frontier fleet and cheaper routed/local models. Pipe thickness = volume.</p>
+        <svg class="flow-wrap" viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">
+          <rect class="node-box" x="230" y="10" width="140" height="40" rx="10"></rect>
+          <text x="300" y="34" text-anchor="middle" class="flow-label">Monthly Task Demand</text>
+
+          <path id="pathExpensive" class="path-expensive" d="M270,50 C220,110 150,120 110,160" stroke-width="10"></path>
+          <path id="pathLocal" class="path-local" d="M330,50 C400,110 470,120 500,160" stroke-width="10"></path>
+
+          <rect class="node-box" x="30" y="160" width="180" height="46" rx="10"></rect>
+          <text x="120" y="180" text-anchor="middle" class="flow-label">Frontier GPU Fleet</text>
+          <text x="120" y="196" text-anchor="middle" class="flow-sub" id="flowExpensivePct">— of tokens</text>
+
+          <rect class="node-box" x="400" y="160" width="180" height="46" rx="10"></rect>
+          <text x="490" y="180" text-anchor="middle" class="flow-label">Local / Routed Models</text>
+          <text x="490" y="196" text-anchor="middle" class="flow-sub" id="flowLocalPct">— of tokens</text>
+        </svg>
+      </div>
+
+      <div class="card">
+        <h2>Show Your Math</h2>
+        <p class="sub">No hidden formulas. Six plain steps, recalculated live as you move the levers above.</p>
+        <ol class="math-trail" id="mathTrail"></ol>
+      </div>
+
+      <div class="card">
+        <h2>Live Bill</h2>
+        <p class="sub">Recalculated instantly from your current lever settings.</p>
+        <div class="kpi-row">
+          <div class="kpi">
+            <div class="label">Monthly Spend</div>
+            <div class="value" id="kpiCost">$0</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Cost / Million Tokens</div>
+            <div class="value" id="kpiCpm">$0</div>
+          </div>
+          <div class="kpi waste">
+            <div class="label">Idle GPU Waste</div>
+            <div class="value" id="kpiWaste">$0</div>
+          </div>
+          <div class="kpi save">
+            <div class="label">Saved vs. Baseline</div>
+            <div class="value" id="kpiSave">$0</div>
+          </div>
+        </div>
+
+        <div class="compare-row">
+          <div class="compare-item">
+            <div class="compare-top"><span>Same traffic, unoptimized ops (35% util, no routing, no quantization)</span><span class="amt" id="baselineAmt">$0</span></div>
+            <div class="bar-track"><div class="bar-fill baseline" id="baselineBar" style="width:100%;"></div></div>
+          </div>
+          <div class="compare-item">
+            <div class="compare-top"><span>Your configuration</span><span class="amt" id="currentAmt">$0</span></div>
+            <div class="bar-track"><div class="bar-fill current" id="currentBar" style="width:100%;"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Illustrative model built from 2026 industry benchmarks (Gartner agentic token multipliers, FinOps GPU utilization surveys, public GPU-hour pricing). Reference scale: a 2,000,000-task/month enterprise, $4.00/GPU-hour list price, 400,000 tokens/GPU-hour baseline throughput. Figures are directional, not a quote for any specific deployment — the "Show Your Math" panel above shows every step so you can substitute your own numbers.
+  </footer>
+</div>
+
+<script>
+  const N_CHIPS = 60;
+  const grid = document.getElementById('fleetGrid');
+  for(let i=0;i<N_CHIPS;i++){
+    const d = document.createElement('div');
+    d.className='chip';
+    grid.appendChild(d);
+  }
+  const chips = grid.querySelectorAll('.chip');
+
+  const els = {
+    util: document.getElementById('util'),
+    agentic: document.getElementById('agentic'),
+    routing: document.getElementById('routing'),
+    quant: document.getElementById('quant'),
+  };
+
+  // ---- One consistent chain of arithmetic. Every number on the page comes from this. ----
+  const STICKER = 4.00;            // $ per GPU-hour at full (100%) utilization, list price
+  const BASE_THROUGHPUT = 400_000; // tokens one GPU-hour processes at FP16, 100% utilization
+  const QUANT_BOOST = 1.8;         // extra tokens/hour a GPU processes once INT8 quantization is on
+  const LOCAL_COST_PER_M = 1.20;   // $ per million tokens on cheap local/routed models
+  const MONTHLY_TASKS = 2_000_000; // reference enterprise: 2M tasks/month
+  const TOKENS_PER_TASK = 600;     // tokens a plain single-turn chat task uses
+  const AGENTIC_MAX_MULT = 16;     // agentic tasks add up to 16x on top of the base (so up to 17x total)
+  const ROUTING_MAX_FRACTION = 0.85; // at most 85% of traffic is realistically routable off the fleet
+
+  // Strip pointless trailing zeros so "400.0K" reads as "400K" but "182.7K" keeps its precision.
+  function trimZero(s){ return s.replace(/\.0+([A-Z]?)$/,'$1'); }
+  function fmtUSD2(n){ return '$'+n.toFixed(2); }
+  function fmtMoney(n){
+    if(n>=1e9) return trimZero('$'+(n/1e9).toFixed(2)+'B');
+    if(n>=1e6) return trimZero('$'+(n/1e6).toFixed(2)+'M');
+    if(n>=1e3) return trimZero('$'+(n/1e3).toFixed(1)+'K');
+    return '$'+n.toFixed(0);
+  }
+  function fmtTokens(n){
+    if(n>=1e9) return trimZero((n/1e9).toFixed(2)+'B');
+    if(n>=1e6) return trimZero((n/1e6).toFixed(1)+'M');
+    if(n>=1e3) return trimZero((n/1e3).toFixed(1)+'K');
+    return n.toFixed(0);
+  }
+  function fmtPct(n){ return n.toFixed(0)+'%'; }
+
+  function computeFor(utilization, agenticMix, routing, quant){
+    const utilFraction = utilization/100;
+    const quantBoost = quant ? QUANT_BOOST : 1;
+
+    // Step A + B: sticker price ÷ utilization = what a real (useful) GPU-hour costs you.
+    const effGpuHourCost = STICKER / utilFraction;
+    // Step C: how many tokens that GPU-hour actually processes, then turn into $ / million tokens.
+    const throughput = BASE_THROUGHPUT * quantBoost;
+    const costPerM_expensive = (effGpuHourCost / throughput) * 1_000_000;
+    // Same math at 100% utilization (same quantization) — the "no waste" reference price.
+    const costPerM_full = (STICKER / throughput) * 1_000_000;
+
+    // Step D: how many tokens you need to serve this month.
+    const agenticMultiplier = 1 + (agenticMix/100) * AGENTIC_MAX_MULT;
+    const tokensPerTask = TOKENS_PER_TASK * agenticMultiplier;
+    const totalTokens = MONTHLY_TASKS * tokensPerTask;
+
+    // Step E: some of that demand is routed away to cheap local models.
+    const routedFraction = (routing/100) * ROUTING_MAX_FRACTION;
+    const tokensLocal = totalTokens * routedFraction;
+    const tokensExpensive = totalTokens - tokensLocal;
+
+    // Step F: total bill = what's left on the fleet + what got routed.
+    const costExpensive = (tokensExpensive/1e6) * costPerM_expensive;
+    const costLocal = (tokensLocal/1e6) * LOCAL_COST_PER_M;
+    const totalCost = costExpensive + costLocal;
+
+    // Idle waste: the slice of the fleet's bill that exists purely because utilization < 100%.
+    const idleWaste = Math.max(0, costPerM_expensive - costPerM_full) * (tokensExpensive/1e6);
+
+    return {
+      utilFraction, effGpuHourCost, throughput, costPerM_expensive, costPerM_full,
+      agenticMultiplier, tokensPerTask, totalTokens,
+      routedFraction, tokensLocal, tokensExpensive,
+      costExpensive, costLocal, totalCost, idleWaste,
+      pctExpensive: totalTokens? (tokensExpensive/totalTokens*100):0,
+      pctLocal: totalTokens? (tokensLocal/totalTokens*100):0
+    };
+  }
+
+  // The baseline always mirrors your current Agentic Task Mix — it only freezes the three
+  // levers a platform team actually controls (utilization, routing, quantization) at their
+  // "found in this state" values. That keeps the comparison honest: it isolates what fixing
+  // the operations gets you, instead of also sneaking in a different traffic mix.
+  function baselineFor(agenticMix){
+    return computeFor(35, agenticMix, 0, false);
+  }
+
+  function setSliderTrack(input){
+    const pct = (input.value-input.min)/(input.max-input.min)*100;
+    input.style.setProperty('--pct', pct+'%');
+  }
+
+  function update(){
+    const utilization = +els.util.value;
+    const agenticMix = +els.agentic.value;
+    const routing = +els.routing.value;
+    const quant = els.quant.checked;
+
+    document.getElementById('val-util').textContent = fmtPct(utilization);
+    document.getElementById('val-agentic').textContent = fmtPct(agenticMix);
+    document.getElementById('val-routing').textContent = fmtPct(routing);
+    [els.util, els.agentic, els.routing].forEach(setSliderTrack);
+
+    const r = computeFor(utilization, agenticMix, routing, quant);
+    const baseline = baselineFor(agenticMix);
+
+    // fleet grid
+    const litCount = Math.round(N_CHIPS*utilization/100);
+    chips.forEach((c,i)=>{
+      c.classList.toggle('active', i<litCount);
+      c.classList.toggle('boost', quant);
+    });
+    document.getElementById('cap-util').textContent = fmtPct(utilization);
+    document.getElementById('cap-waste').textContent = fmtMoney(r.idleWaste);
+
+    // flow diagram
+    const wExp = Math.max(2, Math.min(46, 4 + r.pctExpensive*0.42));
+    const wLoc = Math.max(2, Math.min(46, 4 + r.pctLocal*0.42));
+    document.getElementById('pathExpensive').setAttribute('stroke-width', wExp);
+    document.getElementById('pathLocal').setAttribute('stroke-width', wLoc);
+    document.getElementById('flowExpensivePct').textContent = r.pctExpensive.toFixed(0)+'% of tokens';
+    document.getElementById('flowLocalPct').textContent = r.pctLocal.toFixed(0)+'% of tokens';
+
+    // KPIs
+    document.getElementById('kpiCost').textContent = fmtMoney(r.totalCost);
+    document.getElementById('kpiCpm').textContent = fmtUSD2(r.costPerM_expensive);
+    document.getElementById('kpiWaste').textContent = fmtMoney(r.idleWaste);
+    const savings = baseline.totalCost - r.totalCost;
+    const saveEl = document.getElementById('kpiSave');
+    saveEl.textContent = (savings>=0?'':'-')+fmtMoney(Math.abs(savings));
+    saveEl.parentElement.style.background = savings>=0 ? '#ECFDF5' : '#FEF2F2';
+    saveEl.parentElement.querySelector('.label').style.color = savings>=0 ? '#047857' : '#B91C1C';
+
+    // comparison bars
+    const maxAmt = Math.max(baseline.totalCost, r.totalCost, 1);
+    document.getElementById('baselineAmt').textContent = fmtMoney(baseline.totalCost)+'/mo';
+    document.getElementById('currentAmt').textContent = fmtMoney(r.totalCost)+'/mo';
+    document.getElementById('baselineBar').style.width = (baseline.totalCost/maxAmt*100)+'%';
+    document.getElementById('currentBar').style.width = (r.totalCost/maxAmt*100)+'%';
+
+    // Show Your Math — plain-English trail, same numbers as everywhere else on the page
+    const quantLabel = quant ? 'ON' : 'OFF';
+    const trail = [
+      `A GPU costs <b class="num">$4.00</b> per hour at list price — that's the sticker price whether it's busy or idle.`,
+      `Your fleet is used <b class="num">${fmtPct(utilization)}</b> of the time, so an hour of <em>real</em> work actually costs $4.00 &divide; ${r.utilFraction.toFixed(2)} = <b class="num">${fmtUSD2(r.effGpuHourCost)}</b>.`,
+      `Quantization is <b class="num">${quantLabel}</b>, so each GPU-hour processes <b class="num">${fmtTokens(r.throughput)}</b> tokens &rarr; ${fmtUSD2(r.effGpuHourCost)} &divide; ${fmtTokens(r.throughput)} tokens &times; 1,000,000 = <b class="num">${fmtUSD2(r.costPerM_expensive)} per million tokens</b>.`,
+      `2,000,000 tasks/month &times; ${Math.round(r.tokensPerTask)} tokens/task (${fmtPct(agenticMix)} agentic mix pushes the multiplier to ${r.agenticMultiplier.toFixed(1)}&times;) = <b class="num">${fmtTokens(r.totalTokens)}</b> tokens needed this month.`,
+      `<b class="num">${fmtPct(routing)}</b> of that is routed to cheap local models at $1.20/million instead of the frontier fleet &rarr; <b class="num">${fmtTokens(r.tokensLocal)}</b> tokens move off, <b class="num">${fmtTokens(r.tokensExpensive)}</b> stay on the expensive fleet.`,
+      `<span class="final">Final bill = (${fmtTokens(r.tokensExpensive)} tokens &times; ${fmtUSD2(r.costPerM_expensive)}/M) + (${fmtTokens(r.tokensLocal)} tokens &times; $1.20/M) = <b class="num">${fmtMoney(r.totalCost)} per month</b>.</span>`
+    ];
+    document.getElementById('mathTrail').innerHTML = trail.map(t=>`<li>${t}</li>`).join('');
+  }
+
+  Object.values(els).forEach(el=>{
+    el.addEventListener('input', update);
+    el.addEventListener('change', update);
+  });
+
+  update();
+</script>
+</body>
+</html>
